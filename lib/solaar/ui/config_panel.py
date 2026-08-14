@@ -800,11 +800,26 @@ class HeteroKeyControl(Gtk.HBox, Control):
             _write_async(self.sbox.setting, new_state, self.sbox)
 
 
-_allowables_icons = {True: "changes-allow", False: "changes-prevent", settings.SENSITIVITY_IGNORE: "dialog-error"}
+# Symbolic icons take their colour from the theme, so the three states stay
+# legible on light and dark alike. Ignoring a setting is a choice, not a
+# failure, so it no longer borrows the error icon.
+_allowables_icons = {
+    True: "changes-allow-symbolic",
+    False: "changes-prevent-symbolic",
+    settings.SENSITIVITY_IGNORE: "action-unavailable-symbolic",
+}
+# The button steps through the three states in turn, and nothing on screen says
+# so. Each tooltip therefore names the current state and what a click will do.
+# Whole sentences, so they can be translated as sentences.
 _allowables_tooltips = {
-    True: _("Changes allowed"),
-    False: _("No changes allowed"),
-    settings.SENSITIVITY_IGNORE: _("Ignore this setting"),
+    True: _("Changes allowed. Click to stop allowing changes."),
+    False: _("No changes allowed. Click to ignore this setting."),
+    settings.SENSITIVITY_IGNORE: _("This setting is ignored. Click to allow changes."),
+}
+_allowables_classes = {
+    True: "solaar-lock-allowed",
+    False: "solaar-lock-locked",
+    settings.SENSITIVITY_IGNORE: "solaar-lock-ignored",
 }
 _next_allowable = {True: False, False: settings.SENSITIVITY_IGNORE, settings.SENSITIVITY_IGNORE: True}
 _icons_allowables = {v: k for k, v in _allowables_icons.items()}
@@ -1005,6 +1020,12 @@ def _change_icon(allowed, icon):
         icon._allowed = allowed
         icon.set_from_icon_name(_allowables_icons[allowed], Gtk.IconSize.LARGE_TOOLBAR)
         icon.set_tooltip_text(_allowables_tooltips[allowed])
+        # A locked or ignored setting should read as stepped back from an
+        # editable one without having to be hovered to find out.
+        style = icon.get_style_context()
+        for name in _allowables_classes.values():
+            style.remove_class(name)
+        style.add_class(_allowables_classes[allowed])
 
 
 # A device reports its settings as one flat list, which lands twenty unrelated
@@ -1129,6 +1150,7 @@ def _create_sbox(s, _device):
     _change_icon(False, change_icon)
     change = Gtk.Button()
     change.set_relief(Gtk.ReliefStyle.NONE)
+    change.get_style_context().add_class("solaar-lock")
     change.add(change_icon)
     change.set_sensitive(True)
     change.connect(GtkSignal.CLICKED.value, _change_click, sbox)

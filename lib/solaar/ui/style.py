@@ -130,6 +130,30 @@ STYLE = b"""
     background-color: alpha(@theme_fg_color, 0.04);
 }
 
+/* The per-setting lock ---------------------------------------------------- */
+
+/* Flat by design, so it needs a hover surface to read as something you can
+   press rather than as a status icon printed on the row. */
+.solaar button.solaar-lock {
+    padding: 2px 6px;
+    border-radius: 8px;
+    min-height: 0;
+}
+
+.solaar button.solaar-lock:hover {
+    background-color: alpha(@theme_fg_color, 0.10);
+}
+
+/* Editable, held, and not managed at all: three steps back from full strength,
+   so the state is visible without hovering for the tooltip. */
+image.solaar-lock-locked {
+    color: alpha(@theme_fg_color, 0.7);
+}
+
+image.solaar-lock-ignored {
+    color: alpha(@theme_fg_color, 0.4);
+}
+
 /* Controls --------------------------------------------------------------- */
 
 .solaar button {
