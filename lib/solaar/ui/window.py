@@ -35,6 +35,7 @@ from . import action
 from . import config_panel
 from . import diversion_rules
 from . import icons
+from . import style
 from .about import about
 from .common import ui_async
 
@@ -213,8 +214,9 @@ def _create_buttons_box():
 
 def _create_empty_panel():
     p = Gtk.Label()
-    p.set_markup("<small>" + _("Select a device") + "</small>")
+    p.set_text(_("Select a device"))
     p.set_sensitive(False)
+    p.get_style_context().add_class("solaar-empty")
 
     return p
 
@@ -223,6 +225,8 @@ def _create_info_panel():
     p = Gtk.Box.new(Gtk.Orientation.VERTICAL, 4)
 
     p._title = Gtk.Label(label=" ")
+    p._title.set_xalign(0)
+    p._title.get_style_context().add_class("solaar-device-title")
     p._icon = Gtk.Image()
 
     b1 = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 4)
@@ -248,11 +252,11 @@ def _create_info_panel():
 
 def _create_tree(model):
     tree = Gtk.TreeView()
-    tree.set_size_request(330, 0)  # enough width for simple setups
+    tree.set_size_request(260, 0)  # enough width for simple setups
     tree.set_headers_visible(False)
     tree.set_show_expanders(False)
     tree.set_level_indentation(20)
-    tree.set_enable_tree_lines(True)
+    tree.set_enable_tree_lines(False)
     tree.set_reorderable(False)
     tree.set_enable_search(False)
     tree.set_model(model)
@@ -308,7 +312,8 @@ def _create_window_layout():
     tree_scroll = Gtk.ScrolledWindow()
     tree_scroll.add(_tree)
     tree_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-    tree_scroll.set_shadow_type(Gtk.ShadowType.IN)
+    tree_scroll.set_shadow_type(Gtk.ShadowType.NONE)
+    tree_scroll.get_style_context().add_class("solaar-sidebar")
 
     tree_panel = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
     tree_panel.set_homogeneous(False)
@@ -316,11 +321,13 @@ def _create_window_layout():
     tree_panel.pack_start(_details, False, False, 0)
 
     panel = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 16)
+    panel.get_style_context().add_class("solaar-content")
     panel.pack_start(tree_panel, False, False, 0)
     panel.pack_start(_info, True, True, 0)
     panel.pack_start(_empty, True, True, 0)
 
     bottom_buttons_box = Gtk.HButtonBox()
+    bottom_buttons_box.get_style_context().add_class("solaar-actionbar")
     bottom_buttons_box.set_layout(Gtk.ButtonBoxStyle.START)
     bottom_buttons_box.set_spacing(20)
     quit_button = _new_button(_("Quit %s") % NAME, "application-exit", _SMALL_BUTTON_ICON_SIZE, clicked=destroy)
@@ -812,6 +819,7 @@ _window = None
 
 def init(show_window, hide_on_close):
     Gtk.Window.set_default_icon_name(NAME.lower())
+    style.apply_style()
 
     global _model, _tree, _details, _info, _empty, _window
     _model = Gtk.TreeStore(*_COLUMN_TYPES)

@@ -1007,6 +1007,106 @@ def _change_icon(allowed, icon):
         icon.set_tooltip_text(_allowables_tooltips[allowed])
 
 
+# A device reports its settings as one flat list, which lands twenty unrelated
+# rows in a single column and leaves the reader to notice for themselves that
+# five of them are about the same wheel. Group them so the panel can be scanned
+# by heading. Grouping is on setting names, which are stable, rather than on
+# labels, which are translated.
+_SECTIONS = (
+    (
+        _("Pointer"),
+        {
+            "dpi",
+            "dpi_extended",
+            "dpi-old",
+            "pointer_speed",
+            "speed-change",
+            "report_rate",
+            "report_rate_extended",
+            "force-sensing",
+            "hand-detection",
+        },
+        (),
+    ),
+    (
+        _("Scrolling"),
+        {
+            "hi-res-scroll",
+            "hires-scroll-mode",
+            "hires-smooth-invert",
+            "hires-smooth-resolution",
+            "lowres-scroll-mode",
+            "smooth-scroll",
+            "scroll-ratchet",
+            "scroll-ratchet-torque",
+            "smart-shift",
+            "side-scroll",
+            "thumb-scroll-invert",
+            "thumb-scroll-mode",
+            "crown-smooth",
+            "divert-crown",
+        },
+        (),
+    ),
+    (
+        _("Buttons and keys"),
+        {
+            "reprogrammable-keys",
+            "persistent-remappable-keys",
+            "divert-keys",
+            "divert-gkeys",
+            "disable-keyboard-keys",
+            "fn-swap",
+            "m-key-leds",
+            "mr-key-led",
+            "analog-button-tuning",
+        },
+        ("gesture2-",),
+    ),
+    (
+        _("Lighting"),
+        {
+            "backlight",
+            "backlight-qualitative",
+            "backlight-timed",
+            "brightness_control",
+            "per-key-lighting",
+            "led_control",
+            "headset_led_control",
+            "headset_per_zone_lighting",
+        },
+        ("backlight_", "rgb_", "led_zone_"),
+    ),
+    (
+        _("Audio"),
+        {"equalizer", "sidetone", "haptic-level", "haptic-play"},
+        ("headset-",),
+    ),
+    (
+        _("Device"),
+        {"change-host", "multiplatform", "onboard_profiles", "adc_power_management"},
+        (),
+    ),
+)
+
+
+def _section_of(name):
+    """Return the (order, title) of the section a setting belongs to."""
+    for order, (title, names, prefixes) in enumerate(_SECTIONS):
+        if name in names or (prefixes and name.startswith(prefixes)):
+            return order, title
+    # Anything this list has not caught still has to appear somewhere.
+    return len(_SECTIONS), _("Other")
+
+
+def _create_section_header(title):
+    header = Gtk.Label(label=title)
+    header.set_xalign(0)
+    header.get_style_context().add_class("solaar-section")
+    header.show()
+    return header
+
+
 def _create_sbox(s, _device):
     if not s.display:
         return
@@ -1115,12 +1215,19 @@ def _disable_listbox_highlight_bg(lb):
 # config panel
 _box = None
 _items = {}
+_headers = {}
 
 
 def create():
     global _box
     assert _box is None
-    _box = Gtk.VBox(homogeneous=False, spacing=4)
+    # No spacing: the rows are separated by their own hairline border, so a gap
+    # between them would break the list into floating strips.
+    _box = Gtk.VBox(homogeneous=False, spacing=0)
+    _box.get_style_context().add_class("solaar-settings")
+    # The list is a card, so it should end where the settings end instead of
+    # stretching an empty panel down to the bottom of the window.
+    _box.set_valign(Gtk.Align.START)
     _box._last_device = None
 
     config_scroll = Gtk.ScrolledWindow()
@@ -1148,20 +1255,48 @@ def update(device, is_online=None):
     for k, sbox in _items.items():
         sbox = _items[k]
         sbox.set_visible(k[0:2] == device_id)
+    for hk, header in _headers.items():
+        header.set_visible(hk[0:2] == device_id)
 
+    grouped = {}
     for s in device.settings:
-        k = (device_id[0], device_id[1], s.name)
-        if k in _items:
-            sbox = _items[k]
-            sbox.setting = s  # use setting from current version of device
-        else:
-            sbox = _create_sbox(s, device)
-            if sbox is None:
-                continue
-            _items[k] = sbox
-            _box.pack_start(sbox, False, False, 0)
-        sensitive = device.persister.get_sensitivity(s.name) if device.persister else True
-        _read_async(s, False, sbox, is_online, sensitive)
+        order, title = _section_of(s.name)
+        grouped.setdefault(order, (title, []))[1].append(s)
+
+    # Both the rows and their headings live directly in the box, so the order
+    # is imposed here rather than by the order settings happen to be created.
+    position = 0
+    for order in sorted(grouped):
+        title, section_settings = grouped[order]
+        header_placed = False
+        for s in section_settings:
+            k = (device_id[0], device_id[1], s.name)
+            if k in _items:
+                sbox = _items[k]
+                sbox.setting = s  # use setting from current version of device
+            else:
+                sbox = _create_sbox(s, device)
+                if sbox is None:
+                    continue
+                _items[k] = sbox
+                _box.pack_start(sbox, False, False, 0)
+            if not header_placed:
+                # Only reached once a section is known to have a visible row,
+                # so a heading is never shown over nothing.
+                hk = (device_id[0], device_id[1], order)
+                header = _headers.get(hk)
+                if header is None:
+                    header = _create_section_header(title)
+                    _headers[hk] = header
+                    _box.pack_start(header, False, False, 0)
+                header.set_visible(True)
+                _box.reorder_child(header, position)
+                position += 1
+                header_placed = True
+            _box.reorder_child(sbox, position)
+            position += 1
+            sensitive = device.persister.get_sensitivity(s.name) if device.persister else True
+            _read_async(s, False, sbox, is_online, sensitive)
 
     _apply_rgb_gates(device)
     _box.set_visible(True)
@@ -1177,12 +1312,17 @@ def clean(device):
         if k[0:2] == device_id:
             _box.remove(_items[k])
             del _items[k]
+    for hk in list(_headers.keys()):
+        if hk[0:2] == device_id:
+            _box.remove(_headers[hk])
+            del _headers[hk]
 
 
 def destroy():
     global _box
     _box = None
     _items.clear()
+    _headers.clear()
 
 
 def change_setting(device, setting, values):
