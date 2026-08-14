@@ -126,9 +126,15 @@ def _create_device_panel():
     def _status_line(label_text):
         b = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 8)
         b.set_size_request(10, 28)
+        b.get_style_context().add_class("solaar-status")
 
         b._label = Gtk.Label(label=label_text)
-        b._label.set_size_request(170, 10)
+        # A label defaults to centred, so a fixed width column centred the text
+        # inside it and left these lines starting further right than the
+        # settings below them, for no reason a reader could see.
+        b._label.set_xalign(0)
+        b._label.set_size_request(150, 10)
+        b._label.get_style_context().add_class("solaar-status-label")
         b.pack_start(b._label, False, False, 0)
 
         b._icon = Gtk.Image()

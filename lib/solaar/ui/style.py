@@ -86,6 +86,18 @@ STYLE = b"""
     font-size: 11pt;
 }
 
+/* Battery and link status --------------------------------------------------
+   Indented to the same place as the settings rows below, so the panel has one
+   left edge instead of two. The label names the value; the value is the point,
+   so the label steps back. */
+.solaar-status {
+    padding: 2px 12px;
+}
+
+.solaar-status-label {
+    color: alpha(@theme_fg_color, 0.65);
+}
+
 /* A hairline reads as a division; a heavy rule reads as a border. */
 .solaar separator {
     background-color: alpha(@borders, 0.45);
